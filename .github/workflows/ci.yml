@@ -1,0 +1,93 @@
+# Pipeline de CI/CD da Conta Digital API.
+# 1) "testes": a cada push e pull request, roda o lint (ruff) e os testes (pytest).
+# 2) "imagem": se os testes passarem, monta a imagem Docker e confere se a API sobe.
+#    Só na branch main a imagem é publicada no GitHub Container Registry (ghcr.io).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Se chegar um push novo na mesma branch, cancela a execução antiga.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Lint e testes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v5
+
+      - name: Instalar o Python 3.11
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check --output-format=github .
+
+      - name: Testes (pytest)
+        run: pytest -q
+
+  imagem:
+    name: Imagem Docker
+    needs: testes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # necessário para publicar no ghcr.io
+    env:
+      IMAGEM: ghcr.io/${{ github.repository }}
+      PUBLICAR: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v5
+
+      - name: Preparar o Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Montar a imagem
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: conta-digital-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Conferir se a API sobe dentro do container
+        run: |
+          docker run -d --name api -p 8000:8000 \
+            -e DATABASE_URL=sqlite:////tmp/teste.db conta-digital-api:ci
+          for i in $(seq 1 20); do
+            if curl -fs http://localhost:8000/saude; then echo; exit 0; fi
+            sleep 1
+          done
+          docker logs api
+          exit 1
+
+      - name: Entrar no GitHub Container Registry
+        if: env.PUBLICAR == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar a imagem (latest e o código do commit)
+        if: env.PUBLICAR == 'true'
+        run: |
+          docker tag conta-digital-api:ci "$IMAGEM:latest"
+          docker tag conta-digital-api:ci "$IMAGEM:sha-${GITHUB_SHA::7}"
+          docker push "$IMAGEM:latest"
+          docker push "$IMAGEM:sha-${GITHUB_SHA::7}"

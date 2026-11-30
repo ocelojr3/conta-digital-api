@@ -1,0 +1,11 @@
+# Configuração do lint (ruff). A mesma regra vale no PC e no GitHub Actions.
+target-version = "py311"
+line-length = 120
+
+[lint]
+# E/F: erros básicos | I: ordem dos imports | B: armadilhas comuns | UP: Python moderno
+select = ["E", "F", "I", "B", "UP"]
+
+[lint.flake8-bugbear]
+# No FastAPI, Depends() e Header() no parâmetro é o jeito certo de usar.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Header"]

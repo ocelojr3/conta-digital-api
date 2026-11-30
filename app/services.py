@@ -93,10 +93,10 @@ def fazer_pix(
     session.add(transacao)
     try:
         session.commit()
-    except IntegrityError:
+    except IntegrityError as erro:
         # Outra requisição com a mesma chave terminou primeiro.
         session.rollback()
-        raise ErroNegocio(409, "Pix já processado com esta chave de idempotência")
+        raise ErroNegocio(409, "Pix já processado com esta chave de idempotência") from erro
     return transacao, True
 
 

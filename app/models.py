@@ -3,7 +3,7 @@
 Dinheiro é guardado em centavos (inteiro). Número decimal com vírgula
 flutuante gera erro de arredondamento, o que não pode acontecer com saldo.
 """
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -12,7 +12,7 @@ from .db import Base
 
 
 def agora() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Cliente(Base):

@@ -1,5 +1,7 @@
 # Conta Digital API
 
+[![CI](https://github.com/ocelojr3/conta-digital-api/actions/workflows/ci.yml/badge.svg)](https://github.com/ocelojr3/conta-digital-api/actions/workflows/ci.yml)
+
 API simples de uma conta digital: abrir conta, depositar, cadastrar chave Pix, fazer Pix e ver o extrato.
 
 Fiz este projeto para estudar como um banco protege o saldo do cliente. O foco não é ter muitas telas. O foco é o dinheiro nunca sumir, nunca duplicar e nunca ficar negativo.
@@ -72,13 +74,29 @@ curl -X POST http://localhost:8000/pix \
 ## Testes
 
 ```bash
+pip install -r requirements-dev.txt
+ruff check .
 pytest -q
 ```
 
 Os testes cobrem: CPF válido e inválido, conta duplicada, depósito, Pix com e sem saldo, Pix repetido com a mesma chave, chave reaproveitada com outro valor, Pix para a própria conta, chave Pix duplicada, extrato e conta inexistente.
 
+## CI/CD
+
+O arquivo `.github/workflows/ci.yml` roda no GitHub Actions a cada push e pull request:
+
+1. **Lint e testes**: instala o Python 3.11, roda o `ruff` (padrão de código) e os 13 testes do `pytest`.
+2. **Imagem Docker**: se os testes passarem, monta a imagem e sobe a API dentro do container para conferir se ela responde em `/saude`.
+3. **Publicação**: só na branch `main`, a imagem vai para o GitHub Container Registry com duas etiquetas: `latest` e o código do commit (`sha-xxxxxxx`).
+
+Para baixar a imagem publicada:
+
+```bash
+docker pull ghcr.io/ocelojr3/conta-digital-api:latest
+```
+
 ## Próximos passos
 
-- Publicar na nuvem com pipeline automático de testes e deploy (CI/CD)
+- Deploy automático na nuvem a partir da imagem publicada
 - Autenticação, para cada cliente só ver a própria conta
 - Teste de carga com vários Pix simultâneos no PostgreSQL
